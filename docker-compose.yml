@@ -1,11 +1,15 @@
 name: browser-manager
 
+# Chạy cả hệ thống bằng Docker (Windows, máy chủ):  docker compose up -d
+#   Giao diện: http://localhost:4000    Xem màn hình: http://localhost:6080
+# Chạy trên máy Linux bằng npm start thì chỉ cần mongo + screen:  npm run infra
+
 services:
   mongo:
     image: mongo:8
     restart: unless-stopped
     ports:
-      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -14,16 +18,46 @@ services:
       timeout: 5s
       retries: 12
 
-  # Màn hình ảo :99 cho máy không có desktop (chạy qua SSH).
+  # Backend + giao diện + browser + màn hình ảo trong một container.
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: browser-manager-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      # Cổng phía máy thật, để nút Xem màn hình mở đúng địa chỉ.
+      SCREEN_PORT: ${SCREEN_PORT:-6080}
+    ports:
+      - "127.0.0.1:${APP_PORT:-4000}:4000"
+      - "127.0.0.1:${SCREEN_PORT:-6080}:6080"
+    volumes:
+      # Profile browser (cookie, đăng nhập) và data/.env (SECRET_KEY).
+      - app-data:/app/data
+    # Chromium dùng /dev/shm nhiều, mặc định 64 MB làm tab bị sập.
+    shm_size: 2gb
+    # Sandbox của Chromium cần tạo user namespace, bộ lọc seccomp mặc định của Docker chặn việc này.
+    # Vẫn giữ AppArmor của Docker, không thêm quyền root, và không dùng --no-sandbox.
+    security_opt:
+      - seccomp=unconfined
+    stop_grace_period: 30s
+
+  # Màn hình ảo :99 cho máy Linux chạy npm start mà không có desktop (chạy qua SSH).
   # Chrome vẫn chạy trên máy thật, chỉ vẽ cửa sổ vào đây qua /tmp/.X11-unix.
+  # Chỉ bật khi gọi đích danh: npm run infra.
   screen:
+    profiles: [linux]
     build: ./screen
     restart: unless-stopped
     user: "${SCREEN_USER:-1000:1000}"
     # Cùng tên máy với Chrome, nếu không openbox gắn thêm "(tên máy)" vào tên cửa sổ.
     uts: host
     environment:
-      VNC_PASSWORD: ${VNC_PASSWORD:?Chạy npm run setup trước}
+      VNC_PASSWORD: ${VNC_PASSWORD:-}
     ports:
       - "127.0.0.1:${SCREEN_PORT:-6080}:6080"
     volumes:
@@ -36,3 +70,4 @@ services:
 
 volumes:
   mongo-data:
+  app-data:

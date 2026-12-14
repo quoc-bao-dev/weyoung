@@ -1,0 +1,10 @@
+.git
+node_modules
+web/dist
+data
+.env
+*.log
+prompt.md
+system-prompt.md
+image.png
+*copy.js

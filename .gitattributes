@@ -1,1 +1,2 @@
 *.sh text eol=lf
+screen/tint2rc text eol=lf

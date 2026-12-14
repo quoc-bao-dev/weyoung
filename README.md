@@ -15,6 +15,9 @@ npm start       # build giao diện, chạy ở http://localhost:4000
 
 Những lần sau chỉ cần `npm start`.
 
+Máy Windows hoặc máy mới: chạy cả hệ thống bằng Docker (`docker compose up -d`), xem `HUONG-DAN-DOCKER.md`.
+Hoặc cài thẳng trong WSL, xem `HUONG-DAN-WINDOWS.md`.
+
 ## Xem từ máy khác qua SSH
 
 Hệ thống chỉ mở cổng trên chính máy chủ. Từ máy của bạn:

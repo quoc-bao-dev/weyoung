@@ -4,6 +4,7 @@ set -euo pipefail
 # Lần chạy trước bị tắt đột ngột sẽ để lại các file này.
 rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
 
+[[ -n "$VNC_PASSWORD" ]] || { echo "Thiếu VNC_PASSWORD, chạy npm run setup" >&2; exit 1; }
 printf '%s' "$VNC_PASSWORD" | vncpasswd -f > /tmp/vncpasswd
 chmod 600 /tmp/vncpasswd
 

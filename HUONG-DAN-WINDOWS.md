@@ -1,5 +1,8 @@
 # Chạy dự án trên máy Windows
 
+> Cách dễ hơn: chạy bằng Docker Desktop, không phải cài Ubuntu, xem `HUONG-DAN-DOCKER.md`.
+> Cách dưới đây (WSL) hợp khi muốn cửa sổ browser hiện thẳng trên màn hình Windows.
+
 Dự án này chỉ chạy được trên Linux. Trên Windows ta chạy nó trong **WSL2**, tức Ubuntu chạy bên trong Windows.
 Bạn vẫn mở web bằng trình duyệt Windows như bình thường. Các browser profile cũng hiện thẳng trên màn hình Windows.
 
