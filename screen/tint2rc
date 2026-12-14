@@ -1,0 +1,28 @@
+# Chỉ một thanh tác vụ: mỗi nút là một browser, tên nút là tên tài khoản.
+rounded = 0
+border_width = 0
+background_color = #1b2550 100
+
+rounded = 0
+border_width = 0
+background_color = #3346b8 100
+
+panel_items = T
+panel_position = bottom center horizontal
+panel_size = 100% 36
+panel_background_id = 1
+panel_padding = 4 4 4
+strut_policy = follow_size
+wm_menu = 0
+
+taskbar_mode = single_desktop
+task_icon = 0
+task_text = 1
+task_centered = 1
+task_maximum_size = 260 28
+task_padding = 10 4 6
+task_font = DejaVu Sans 10
+task_font_color = #ffffff 100
+task_background_id = 1
+task_active_background_id = 2
+mouse_left = toggle_iconify

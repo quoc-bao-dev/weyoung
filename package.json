@@ -1,0 +1,37 @@
+{
+  "name": "browser-manager",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.5"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.ts",
+    "infra": "docker compose up -d --build --wait",
+    "build": "vite build web",
+    "serve": "node --env-file=.env server/index.ts",
+    "start": "npm run build && npm run serve",
+    "dev:server": "node --watch-path=server --env-file=.env server/index.ts",
+    "dev:web": "vite web",
+    "test": "node --test 'server/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "express": "^5.3.0",
+    "mongodb": "^7.10.0",
+    "patchright-core": "^1.66.0",
+    "proxy-chain": "^3.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

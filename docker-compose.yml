@@ -1,0 +1,38 @@
+name: browser-manager
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Màn hình ảo :99 cho máy không có desktop (chạy qua SSH).
+  # Chrome vẫn chạy trên máy thật, chỉ vẽ cửa sổ vào đây qua /tmp/.X11-unix.
+  screen:
+    build: ./screen
+    restart: unless-stopped
+    user: "${SCREEN_USER:-1000:1000}"
+    # Cùng tên máy với Chrome, nếu không openbox gắn thêm "(tên máy)" vào tên cửa sổ.
+    uts: host
+    environment:
+      VNC_PASSWORD: ${VNC_PASSWORD:?Chạy npm run setup trước}
+    ports:
+      - "127.0.0.1:${SCREEN_PORT:-6080}:6080"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+    healthcheck:
+      test: ["CMD-SHELL", "xdpyinfo -display :99 >/dev/null && curl -fsS -o /dev/null http://localhost:6080/vnc.html"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mongo-data:
