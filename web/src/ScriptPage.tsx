@@ -23,12 +23,13 @@ interface Props {
   accounts: Account[];
   selected: ReadonlySet<string>;
   onSelect: (next: ReadonlySet<string>) => void;
+  onView: ((id: string) => void) | null;
   maxOpen: number;
   disabled: boolean;
   run: (label: string, action: () => Promise<Notice>) => Promise<boolean>;
 }
 
-export function ScriptPage({ accounts, selected, onSelect, maxOpen, disabled, run }: Props) {
+export function ScriptPage({ accounts, selected, onSelect, onView, maxOpen, disabled, run }: Props) {
   const [list, setList] = useState<Script[]>([]);
   const [editing, setEditing] = useState<{ id?: string; name: string; code: string }>({ name: '', code: sample });
   const [concurrency, setConcurrency] = useState('2');
@@ -37,8 +38,13 @@ export function ScriptPage({ accounts, selected, onSelect, maxOpen, disabled, ru
   const [runId, setRunId] = useState<string | null>(null);
   const [current, setCurrent] = useState<Run | null>(null);
 
+  const [search, setSearch] = useState('');
+  const [resultFilter, setResultFilter] = useState<RunStatus | 'all'>('all');
   const withBrowser = accounts.filter((a) => a.browser !== 'none');
   const chosen = withBrowser.filter((a) => selected.has(a.id));
+  const query = search.trim().toLowerCase();
+  const listed = query ? withBrowser.filter((a) => a.username.toLowerCase().includes(query)) : withBrowser;
+  const openIds = new Set(accounts.filter((a) => a.browser === 'open').map((a) => a.id));
   const saved = list.find((s) => s.id === editing.id);
   const changed = !saved || saved.name !== editing.name || saved.code !== editing.code;
 
@@ -167,7 +173,7 @@ export function ScriptPage({ accounts, selected, onSelect, maxOpen, disabled, ru
         />
         <p className="muted">
           Viết bằng JavaScript với <code>page</code> của Playwright. Script chạy trên máy chủ với quyền của backend: chỉ
-          dùng script bạn tự viết hoặc đã đọc kỹ. Gặp captcha thì script dừng, hãy mở <em>Xem màn hình</em> làm tay.
+          dùng script bạn tự viết hoặc đã đọc kỹ. Gặp captcha thì script dừng, bấm <em>Xem</em> ở kết quả để làm tay.
         </p>
       </section>
 
@@ -187,8 +193,28 @@ export function ScriptPage({ accounts, selected, onSelect, maxOpen, disabled, ru
             Đã chọn {chosen.length}/{withBrowser.length} tài khoản có browser
           </span>
         </div>
+        {withBrowser.length > 12 && (
+          <div className="inline">
+            <input
+              type="search"
+              placeholder="Tìm tài khoản"
+              aria-label="Tìm tài khoản để chọn"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {query && listed.length > 0 && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => onSelect(new Set([...selected, ...listed.map((a) => a.id)]))}
+              >
+                Chọn {listed.length} tài khoản khớp
+              </button>
+            )}
+          </div>
+        )}
         <ul className="account-chips">
-          {withBrowser.map((a) => (
+          {listed.map((a) => (
             <li key={a.id}>
               <label className={selected.has(a.id) ? 'on' : undefined}>
                 <input type="checkbox" checked={selected.has(a.id)} onChange={() => toggle(a.id)} />
@@ -254,19 +280,51 @@ export function ScriptPage({ accounts, selected, onSelect, maxOpen, disabled, ru
             {current.scriptName}, {current.running ? 'đang chạy' : 'đã xong'} lúc{' '}
             {new Date(current.finishedAt ?? current.startedAt).toLocaleTimeString('vi-VN', { hour12: false })}
           </h2>
-          <ul className="run-items">
-            {current.items.map((item) => (
-              <li key={item.accountId}>
-                <details>
-                  <summary>
-                    <span className={`run-status ${item.status}`}>{statusLabel[item.status]}</span>
-                    <strong>{item.username}</strong>
-                    <span className="muted">{item.error ?? lastScriptLog(item.logs)}</span>
-                  </summary>
-                  <pre>{item.logs.join('\n') || 'Chưa có log.'}</pre>
-                </details>
-              </li>
-            ))}
+          {current.items.length > 10 && (
+            <div className="range result-filter" role="group" aria-label="Lọc kết quả">
+              {(['all', ...Object.keys(statusLabel)] as (RunStatus | 'all')[]).map((key) => {
+                const n = key === 'all' ? current.items.length : current.items.filter((i) => i.status === key).length;
+                if (key !== 'all' && n === 0) return null;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={resultFilter === key}
+                    onClick={() => setResultFilter(key)}
+                  >
+                    {key === 'all' ? 'Tất cả' : statusLabel[key]} {n}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <ul className="run-items long-list">
+            {current.items
+              .filter((item) => resultFilter === 'all' || item.status === resultFilter)
+              .map((item) => (
+                <li key={item.accountId}>
+                  <details>
+                    <summary>
+                      <span className={`run-status ${item.status}`}>{statusLabel[item.status]}</span>
+                      <strong>{item.username}</strong>
+                      <span className="muted">{item.error ?? lastScriptLog(item.logs)}</span>
+                      {openIds.has(item.accountId) && onView && (
+                        <button
+                          type="button"
+                          className="button lit run-view"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onView(item.accountId);
+                          }}
+                        >
+                          Xem
+                        </button>
+                      )}
+                    </summary>
+                    <pre>{item.logs.join('\n') || 'Chưa có log.'}</pre>
+                  </details>
+                </li>
+              ))}
           </ul>
         </section>
       )}

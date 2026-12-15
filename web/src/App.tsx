@@ -12,7 +12,8 @@ import { ScriptPage } from './ScriptPage.tsx';
 import { CampaignPage } from './CampaignPage.tsx';
 import { LogPage } from './LogPage.tsx';
 import { SchedulePage } from './SchedulePage.tsx';
-import { pageFromHash, Sidebar, type Page } from './Sidebar.tsx';
+import { ScreenPage } from './ScreenPage.tsx';
+import { pageFromHash, Sidebar, viewedFromHash, type Page } from './Sidebar.tsx';
 
 const POLL_MS = 2000;
 
@@ -48,6 +49,12 @@ export function App() {
   const [startUrl, setStartUrl] = useState(() => localStorage.getItem('startUrl') ?? '');
 
   const [page, setPage] = useState<Page>(pageFromHash);
+  const [viewedId, setViewedId] = useState<string | null>(viewedFromHash);
+  // Trang Màn hình giữ nguyên sau lần mở đầu để không phải kết nối lại mỗi lần quay về.
+  const [screenMounted, setScreenMounted] = useState(page === 'man-hinh');
+  useEffect(() => {
+    if (page === 'man-hinh') setScreenMounted(true);
+  }, [page]);
   const [filters, setFilters] = useState<Filters>(loadFilters);
   const [scripts, setScripts] = useState<Script[]>([]);
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -63,7 +70,10 @@ export function App() {
   }, [page, loadPresets]);
 
   useEffect(() => {
-    const onHashChange = () => setPage(pageFromHash());
+    const onHashChange = () => {
+      setPage(pageFromHash());
+      setViewedId(viewedFromHash());
+    };
     addEventListener('hashchange', onHashChange);
     return () => removeEventListener('hashchange', onHashChange);
   }, []);
@@ -197,18 +207,11 @@ export function App() {
       return { kind: 'ok', text: parts.join(' ') };
     });
 
-  // Mở trang Xem màn hình (dùng lại tab cũ nếu có) rồi đưa cửa sổ browser này lên trước.
-  // Browser hiện trên desktop thật (viewUrl rỗng) thì chỉ đưa cửa sổ lên.
-  const viewBrowser = (id: string, viewUrl: string | null) => {
-    if (viewUrl) {
-      const tab = window.open('', 'browser-screen');
-      try {
-        if (tab && tab.location.href === 'about:blank') tab.location.href = viewUrl;
-      } catch {
-        // Tab đã ở trang màn hình (khác địa chỉ nên không đọc được), giữ nguyên kết nối.
-      }
-      tab?.focus();
-    }
+  // Sang trang Màn hình rồi đưa cửa sổ browser này lên trước.
+  // Browser hiện trên desktop thật (không có màn hình ảo) thì trang Màn hình chỉ có danh sách, cửa sổ vẫn được đưa lên.
+  const viewBrowser = (id: string) => {
+    setNotice(null);
+    location.hash = `man-hinh/${encodeURIComponent(id)}`;
     api.focus(id).then(
       ({ raised }) => {
         if (!raised) setNotice({ kind: 'error', text: 'Không tìm thấy cửa sổ của browser này trên màn hình ảo.' });
@@ -216,6 +219,7 @@ export function App() {
       (error: Error) => setNotice({ kind: 'error', text: error.message }),
     );
   };
+  const onView = screen.ready ? viewBrowser : null;
 
   const noticeLine = (
     <p className={`notice ${notice?.kind ?? ''}`} role="status">
@@ -234,6 +238,7 @@ export function App() {
           toggle(id);
           location.hash = 'browser';
         }}
+        onView={onView}
       />
       <div className="content">
         {loadError && <p className="banner error">{loadError}</p>}
@@ -243,7 +248,27 @@ export function App() {
           </p>
         )}
 
-        <main>
+        <main className={page === 'man-hinh' ? 'wide' : undefined}>
+          {screenMounted && (
+            <>
+              {page === 'man-hinh' && (
+                <>
+                  <h1 className="visually-hidden">Màn hình</h1>
+                  {notice?.kind === 'error' && noticeLine}
+                </>
+              )}
+              <ScreenPage
+                accounts={allAccounts}
+                screen={screen}
+                focusedId={viewedId}
+                hidden={page !== 'man-hinh'}
+                disabled={Boolean(busy)}
+                onView={viewBrowser}
+                onClose={(id) => void closeAccounts([id])}
+              />
+            </>
+          )}
+
           {page === 'them' && (
             <>
               <h1>Thêm tài khoản</h1>
@@ -289,6 +314,7 @@ export function App() {
                 accounts={accounts}
                 selected={selected}
                 onSelect={setSelected}
+                onView={onView}
                 maxOpen={maxOpen}
                 disabled={Boolean(busy)}
                 run={run}
@@ -310,7 +336,7 @@ export function App() {
                 disabled={Boolean(busy)}
                 run={run}
                 onOpen={(id) => openAccounts([id])}
-                onView={screen.ready ? (id) => viewBrowser(id, screen.viewUrl) : null}
+                onView={onView}
               />
             </>
           )}
@@ -334,7 +360,12 @@ export function App() {
             <>
               <h1>Giám sát</h1>
               {noticeLine}
-              <Monitor disabled={Boolean(busy)} maxOpen={maxOpen} onClose={(id) => closeAccounts([id])} />
+              <Monitor
+                disabled={Boolean(busy)}
+                maxOpen={maxOpen}
+                onClose={(id) => closeAccounts([id])}
+                onView={onView}
+              />
             </>
           )}
 
@@ -406,6 +437,15 @@ export function App() {
               {chosen.length > 0 && (
                 <div className="selection">
                   <strong>Đã chọn {chosen.length}</strong>
+                  {chosen.length < accounts.length && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => setSelected(new Set(accounts.map((a) => a.id)))}
+                    >
+                      Chọn cả {accounts.length} tài khoản đang lọc
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button primary"
@@ -525,14 +565,22 @@ export function App() {
                 selected={selected}
                 disabled={Boolean(busy)}
                 onToggle={toggle}
-                onToggleAll={() =>
-                  setSelected(chosen.length === accounts.length ? new Set() : new Set(accounts.map((a) => a.id)))
+                onSelectMany={(ids, on) =>
+                  setSelected((previous) => {
+                    const next = new Set(previous);
+                    for (const id of ids) {
+                      if (on) next.add(id);
+                      else next.delete(id);
+                    }
+                    return next;
+                  })
                 }
+                resetKey={JSON.stringify(filters)}
                 onOpen={(id) => openAccounts([id])}
                 onClose={(id) => closeAccounts([id])}
                 onCopyPassword={copyPassword}
                 onLogin={(id) => void login([id])}
-                onView={screen.ready ? (id) => viewBrowser(id, screen.viewUrl) : null}
+                onView={onView}
                 script={filters.script}
                 scriptLabel={
                   filters.script === 'login'

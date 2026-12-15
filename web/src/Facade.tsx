@@ -13,11 +13,18 @@ interface Props {
   onToggle: (id: string) => void;
 }
 
+// Nhiều tài khoản thì thu nhỏ các ô để vẫn thấy được cả tòa nhà.
+const DENSE_FROM = 60;
+
 // Mỗi tài khoản là một ô cửa sổ, sáng đèn khi browser đang mở. Bấm vào để chọn.
 export function Facade({ accounts, selected, onToggle }: Props) {
   if (accounts.length === 0) return null;
   return (
-    <div className="facade" role="group" aria-label="Chọn nhanh theo browser">
+    <div
+      className={`facade${accounts.length > DENSE_FROM ? ' dense' : ''}`}
+      role="group"
+      aria-label="Chọn nhanh theo browser"
+    >
       {accounts.map((account) => (
         <button
           key={account.id}

@@ -32,9 +32,10 @@ interface Props {
   disabled: boolean;
   maxOpen: number;
   onClose: (accountId: string) => Promise<boolean>;
+  onView: ((accountId: string) => void) | null;
 }
 
-export function Monitor({ disabled, maxOpen, onClose }: Props) {
+export function Monitor({ disabled, maxOpen, onClose, onView }: Props) {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [error, setError] = useState('');
   const [range, setRange] = useState(5);
@@ -174,7 +175,20 @@ export function Monitor({ disabled, maxOpen, onClose }: Props) {
                 <tbody>
                   {browsers.map((b) => (
                     <tr key={b.accountId ?? b.username}>
-                      <td className="who">{b.username}</td>
+                      <td className="who">
+                        {b.accountId && onView ? (
+                          <button
+                            type="button"
+                            className="link"
+                            title="Xem browser"
+                            onClick={() => onView(b.accountId!)}
+                          >
+                            {b.username}
+                          </button>
+                        ) : (
+                          b.username
+                        )}
+                      </td>
                       <td className="usage">
                         <span className="bar" style={{ width: `${(60 * b.memory) / heaviest}%` }} />
                         {size(b.memory)}
@@ -183,6 +197,11 @@ export function Monitor({ disabled, maxOpen, onClose }: Props) {
                       <td className="when">{b.processes}</td>
                       <td className="when">{duration((Date.now() - b.startedAt) / 1000)}</td>
                       <td className="actions">
+                        {b.accountId && onView && (
+                          <button type="button" className="button lit" onClick={() => onView(b.accountId!)}>
+                            Xem
+                          </button>
+                        )}
                         {b.accountId && (
                           <button
                             type="button"

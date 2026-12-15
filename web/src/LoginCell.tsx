@@ -10,18 +10,26 @@ export const loginLabel: Record<LoginStatus, string> = {
 
 const timeFormat = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
-export function LoginCell({ account }: { account: Account }) {
+export function LoginCell({ account, onView }: { account: Account; onView?: ((id: string) => void) | null }) {
   if (!account.service) return <span className="muted">Chưa phân loại</span>;
   if (!account.login) return <span className="muted">Chưa kiểm tra</span>;
   const { status, message, at } = account.login;
+  // Đang chờ người giải captcha, xác minh: bấm để xem ngay browser đó.
+  const waiting = status === 'needs_verification' || (status === 'logging_in' && Boolean(message));
+  const canView = waiting && account.browser === 'open' && onView;
   return (
     <span className={`login ${status}`}>
       <span className="login-status">{loginLabel[status]}</span>
-      <small>
-        {status === 'needs_verification' ? 'Mở Xem màn hình để làm tay. ' : ''}
+      <small title={message}>
+        {status === 'needs_verification' && !canView ? 'Mở browser rồi bấm Xem để làm tay. ' : ''}
         {message && message !== loginLabel[status] ? `${message}, ` : ''}
         {timeFormat.format(new Date(at))}
       </small>
+      {canView && (
+        <button type="button" className="link view-now" onClick={() => onView(account.id)}>
+          Xem để làm tay
+        </button>
+      )}
     </span>
   );
 }

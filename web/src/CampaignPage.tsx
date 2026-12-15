@@ -374,6 +374,8 @@ export function CampaignPage(props: Props) {
           campaign={shown}
           disabled={disabled}
           canRun={!running}
+          openIds={new Set(accounts.filter((a) => a.browser === 'open').map((a) => a.id))}
+          onView={props.onView}
           onRerun={() => void rerun(shown)}
           onSchedule={() => goSchedule(shown.id)}
           onStop={() =>
@@ -395,7 +397,7 @@ export function CampaignPage(props: Props) {
             <p className="muted">
               Tài khoản chạy không thành công. Mở browser, bấm Xem để làm tay, xong thì bấm Đã xử lý.
             </p>
-            <ul className="manual-list">
+            <ul className="manual-list long-list">
               {manual.map((a) => (
                 <li key={a.id}>
                   <div>
@@ -498,6 +500,8 @@ function CampaignDetail({
   campaign: c,
   disabled,
   canRun,
+  openIds,
+  onView,
   onRerun,
   onSchedule,
   onStop,
@@ -505,6 +509,8 @@ function CampaignDetail({
   campaign: Campaign;
   disabled: boolean;
   canRun: boolean;
+  openIds: ReadonlySet<string>;
+  onView: ((id: string) => void) | null;
   onRerun: () => void;
   onSchedule: () => void;
   onStop: () => void;
@@ -591,6 +597,11 @@ function CampaignDetail({
                 <strong>{i.username}</strong>
                 <span>{runStatus[i.status]}</span>
                 <small>{i.lastLog}</small>
+                {openIds.has(i.accountId) && onView && (
+                  <button type="button" className="link" onClick={() => onView(i.accountId)}>
+                    Xem browser
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -600,7 +611,7 @@ function CampaignDetail({
       {items.length > 0 && (
         <>
           <h3>Kết quả</h3>
-          <ol className="activity">
+          <ol className="activity long-list">
             {items.map((i, index) => (
               <li key={`${i.accountId}-${index}`}>
                 <div className="activity-line">
