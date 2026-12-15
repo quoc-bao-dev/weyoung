@@ -13,7 +13,7 @@ npm run infra   # bật MongoDB và màn hình ảo bằng Docker
 npm start       # build giao diện, chạy ở http://localhost:4000
 ```
 
-Những lần sau chỉ cần `npm start`.
+Những lần sau chỉ cần `npm start`. Hướng dẫn đầy đủ từng bước: `HUONG-DAN-LINUX.md`.
 
 Máy Windows hoặc máy mới: chạy cả hệ thống bằng Docker (`docker compose up -d`), xem `HUONG-DAN-DOCKER.md`.
 Hoặc cài thẳng trong WSL, xem `HUONG-DAN-WINDOWS.md`.
