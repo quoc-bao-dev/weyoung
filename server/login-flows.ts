@@ -105,6 +105,38 @@ async function waitForCaptcha() {
   log('Hết thời gian chờ giải captcha');
   return false;
 }
+// Trang chỉ cần bấm xác nhận để đi tiếp, không phải xác minh: "I understand" ở /speedbump/gaplustos (tài khoản mới,
+// tài khoản Workspace), hoặc "Tôi đồng ý" ở trang điều khoản. Chỉ bấm khi thấy đúng nút này; trang speedbump khác
+// (xác minh số điện thoại, tài khoản bị khóa) vẫn để người làm.
+const understandButton = page
+  .locator('input#confirm:visible, input[type="submit"][value*="understand" i]:visible, input[type="submit"][value*="hiểu" i]:visible')
+  .or(page.getByRole('button', { name: /^(i understand|tôi hiểu|tôi đã hiểu)$/i }));
+// "Đồng ý", "Chấp nhận" dễ trùng nút khác nên chỉ bấm ở trang speedbump.
+const agreeButton = page.getByRole('button', { name: /^(i agree|tôi đồng ý|accept|chấp nhận)$/i });
+let acknowledged = 0;
+// Trả về true khi đã bấm một nút xác nhận.
+async function acknowledge() {
+  if (acknowledged >= 3 || !/accounts\\.google\\.com/.test(page.url())) return false;
+  let button = understandButton.first();
+  if (!(await button.count())) {
+    if (!/\\/speedbump\\//.test(page.url())) return false;
+    button = agreeButton.first();
+    if (!(await button.count())) return false;
+  }
+  const label = ((await button.getAttribute('value').catch(() => null)) || (await button.textContent().catch(() => '')) || '').trim();
+  acknowledged++;
+  log('Google hiện trang xác nhận (' + page.url().slice(0, 80) + '), bấm "' + label + '"');
+  try {
+    await sleep(rand(800, 1600));
+    await button.scrollIntoViewIfNeeded({ timeout: 5000 });
+    await button.click({ timeout: 5000 });
+    await page.waitForURL((url) => !/\\/speedbump\\//.test(url.href), { timeout: 15000 }).catch(() => {});
+    await sleep(rand(1000, 2000));
+  } catch {
+    log('Không bấm được "' + label + '", hãy bấm tay trên Xem màn hình');
+  }
+  return true;
+}
 // Google yêu cầu xác minh (mã 2 bước, xác nhận trên điện thoại...): chờ người làm trên Xem màn hình.
 // Trả về false khi hết giờ mà vẫn ở trang xác minh.
 async function waitForVerification() {
@@ -114,6 +146,8 @@ async function waitForVerification() {
   const until = Date.now() + CAPTCHA_WAIT_MS;
   while (Date.now() < until) {
     await sleep(1500);
+    // Trang xác nhận có thể hiện sau khi người làm xong bước xác minh.
+    await acknowledge();
     if (done() || !blocked()) {
       log('Đã qua bước xác minh, đăng nhập tiếp');
       notify('Đã qua bước xác minh, đang đăng nhập tiếp');
@@ -173,10 +207,14 @@ async function chooseAccount() {
 // Màn đầu tiên có thể là: đã đăng nhập, chọn tài khoản, ô email, hoặc ô mật khẩu (Google nhớ sẵn email).
 let chosen = 0;
 for (let waited = 0; ; waited++) {
-  if (done()) return { status: 'logged_in', message: chosen ? 'Đăng nhập thành công' : 'Đã đăng nhập sẵn', fingerprint };
+  if (done()) return { status: 'logged_in', message: chosen || acknowledged ? 'Đăng nhập thành công' : 'Đã đăng nhập sẵn', fingerprint };
   if ((await pass.count()) || (await email.count())) break;
   if (await captchaShown()) {
     if (!(await waitForCaptcha())) return captchaTimeout(fingerprint);
+    waited = 0;
+    continue;
+  }
+  if (await acknowledge()) {
     waited = 0;
     continue;
   }
@@ -210,6 +248,10 @@ for (let waited = 0; waited < 30 && !(await pass.count()); waited++) {
     waited = 0;
     continue;
   }
+  if (await acknowledge()) {
+    waited = 0;
+    continue;
+  }
   if (blocked()) {
     if (!(await waitForVerification())) return verifyTimeout(fingerprint);
     waited = 0;
@@ -237,6 +279,10 @@ for (let waited = 0; waited < 45; waited++) {
       await pass.press('Enter');
       log('Đã gửi lại mật khẩu sau captcha');
     }
+    waited = 0;
+    continue;
+  }
+  if (await acknowledge()) {
     waited = 0;
     continue;
   }
